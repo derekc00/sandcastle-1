@@ -4,6 +4,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { randomUUID } from "node:crypto";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { dirname, join } from "node:path";
+import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import {
   startContainer,
@@ -281,6 +282,8 @@ export class WorktreeSandboxConfig extends Context.Tag("WorktreeSandboxConfig")<
     readonly worktree?: import("./run.js").WorktreeMode;
     /** Paths relative to the host repo root to copy into the worktree before container start. */
     readonly copyToSandbox?: string[];
+    /** Mount the host's ~/.claude directory into the container for CLI subscription auth. */
+    readonly mountHostClaudeAuth?: boolean;
     /** When specified, the run name is included in the auto-generated branch and worktree names. */
     readonly name?: string;
   }
@@ -361,8 +364,14 @@ export const WorktreeDockerSandboxFactory = {
         hostRepoDir,
         worktree: worktreeMode,
         copyToSandbox: copyPaths,
+        mountHostClaudeAuth,
         name,
       } = yield* WorktreeSandboxConfig;
+
+      // Build auth volume mounts for Claude CLI subscription auth
+      const authVolumeMounts = mountHostClaudeAuth
+        ? [`${homedir()}/.claude:/home/agent/.claude:ro`]
+        : [];
       const isNoneMode = worktreeMode?.mode === "none";
       const branch =
         worktreeMode?.mode === "branch" ? worktreeMode.branch : undefined;
@@ -384,6 +393,7 @@ export const WorktreeDockerSandboxFactory = {
             const volumeMounts = [
               `${hostRepoDir}:${SANDBOX_WORKSPACE_DIR}`,
               `${gitDir}:${gitDir}`,
+              ...authVolumeMounts,
             ];
             return Effect.acquireUseRelease(
               startSandboxContainer(
@@ -462,6 +472,7 @@ export const WorktreeDockerSandboxFactory = {
                   const volumeMounts = [
                     `${worktreeInfo.path}:${SANDBOX_WORKSPACE_DIR}`,
                     `${gitDir}:${gitDir}`,
+                    ...authVolumeMounts,
                   ];
 
                   return startSandboxContainer(

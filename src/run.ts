@@ -180,6 +180,8 @@ export interface RunOptions {
   readonly name?: string;
   /** Paths relative to the host repo root to copy into the worktree before container start. */
   readonly copyToSandbox?: string[];
+  /** Mount the host's ~/.claude directory into the container, enabling Claude CLI subscription auth without an API key. */
+  readonly mountHostClaudeAuth?: boolean;
 }
 
 export interface RunResult {
@@ -300,6 +302,7 @@ export const run = async (options: RunOptions): Promise<RunResult> => {
         hostRepoDir,
         worktree: worktreeMode,
         copyToSandbox: options.copyToSandbox,
+        mountHostClaudeAuth: options.mountHostClaudeAuth,
         name: options.name,
       }),
       NodeFileSystem.layer,

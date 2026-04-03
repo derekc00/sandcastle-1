@@ -2,6 +2,7 @@ import { NodeContext, NodeFileSystem } from "@effect/platform-node";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { homedir } from "node:os";
 import { Effect, Layer, Ref } from "effect";
 import type { AgentProvider } from "./AgentProvider.js";
 import {
@@ -50,6 +51,8 @@ export interface CreateSandboxOptions {
   };
   /** Paths relative to the host repo root to copy into the worktree at creation time. */
   readonly copyToSandbox?: string[];
+  /** Mount the host's ~/.claude directory into the container, enabling Claude CLI subscription auth without an API key. */
+  readonly mountHostClaudeAuth?: boolean;
   /** @internal Test-only overrides to bypass Docker. */
   readonly _test?: {
     readonly hostRepoDir?: string;
@@ -162,6 +165,9 @@ export const createSandbox = async (
     const volumeMounts = [
       `${worktreePath}:${SANDBOX_WORKSPACE_DIR}`,
       `${gitDir}:${gitDir}`,
+      ...(options.mountHostClaudeAuth
+        ? [`${homedir()}/.claude:/home/agent/.claude:ro`]
+        : []),
     ];
 
     const hostUid = process.getuid?.() ?? 1000;
